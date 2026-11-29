@@ -13,7 +13,7 @@ cp .env.example .env                           # add OPENAI_API_KEY (needed for 
 uv run collections-agent --analyzer rules      # offline: keyword analyzer, no API key needed
 uv run collections-agent                       # auto: LLM (gpt-6-luna) if OPENAI_API_KEY is set, else rules
 uv run collections-agent --analyzer agent      # tool-calling LangChain agent (create_agent)
-uv run pytest -q                               # 55 tests, offline
+uv run pytest -q                               # 101 tests, offline (UI tests need: uv sync --extra ui)
 ```
 
 Options: `--as-of YYYY-MM-DD` (overrides `Controls!B2`), `--model`, `--escalation-review-amount 20000`, `--no-credit-review`, `--fresh` (ignore the send log), `--input`, `--inbox`, `--out`, `--state`, `-v`.
@@ -21,6 +21,18 @@ Options: `--as-of YYYY-MM-DD` (overrides `Controls!B2`), `--model`, `--escalatio
 ## Excel add-in and API (Option B2)
 
 `uv run collections-api` starts a FastAPI wrapper around the same pipeline: `POST /runs`, `GET /runs/{id}`, `POST /runs/{id}/release`, `GET /runs/{id}/files/results.xlsx`. The Excel task-pane add-in in [`excel_addin/`](excel_addin/README.md) uses it to run collections on the open workbook, write the stage, final-action and review sheets, and release reviewer decisions (APPROVE / HOLD). Releases from the CLI or API go through `review.py`.
+
+## Streamlit UI (Excel look and feel)
+
+A browser front-end on the same API, styled like Excel: green ribbon (File / Home / Review), name box and formula bar, AG Grid sheets with row numbers, column letters, frozen first columns and filters, sheet tabs along the bottom, and a status bar with Sum / Count of the selected amounts.
+
+```bash
+uv sync --extra ui          # streamlit, streamlit-aggrid, httpx
+uv run collections-api      # terminal 1: the API on :8000
+uv run collections-ui       # terminal 2: the UI on http://localhost:8501
+```
+
+`COLLECTIONS_API_URL` (default `http://127.0.0.1:8000`) and `COLLECTIONS_UI_PORT` (default 8501) configure it. It shows the same sheets as the add-in (`CA Initial` … `CA Escalation`, `CA Final Actions`, `CA Review`), plus a Summary and a preview of the uploaded `AR_Data`. On CA Review, set Decision to APPROVE or HOLD (held drafts can be approved later), read the draft email beside the selected row, and release. Excel and the browser share runs: **File ▸ Open recent** lists runs started from either, and `?run=<id>` links reopen a run. The UI only talks to the API over HTTP, so there is still one engine and one review gate.
 
 ## How it works
 
