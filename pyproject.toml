@@ -17,9 +17,13 @@ dependencies = [
   "python-multipart>=0.0.34",
 ]
 
+[project.optional-dependencies]
+ui = ["streamlit>=1.50", "streamlit-aggrid>=1.2", "httpx>=0.28"]
+
 [project.scripts]
 collections-agent = "collections_agent.run:main"
 collections-api = "collections_agent.api:main"
+collections-ui = "collections_agent.ui.launch:main"
 
 [dependency-groups]
 dev = [

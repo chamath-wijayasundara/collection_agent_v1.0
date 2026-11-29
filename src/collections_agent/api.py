@@ -1,6 +1,7 @@
 """HTTP API used by the Excel add-in (Option B2). It wraps the same pipeline as the CLI.
 
   GET  /health
+  GET  /runs?limit=20               recent runs, newest first (status, as_of_date, analyzer, started_at, counts)
   POST /runs                       multipart: file=<workbook.xlsx>, analyzer=auto|llm|agent|rules, as_of=YYYY-MM-DD
   GET  /runs/{run_id}              status; when done: summary + records
   GET  /runs/{run_id}/drafts/{doc} draft email (to, subject, body, reviewer notes)
@@ -8,15 +9,17 @@
   GET  /runs/{run_id}/files/{name} results.xlsx | final_actions.csv | audit.jsonl
 
 Runs and releases are serialised by one lock (they share the send log). TEST_MODE is always on here.
+Each run keeps <runs>/<run_id>/status.json, so its status survives an API restart.
 """
 from __future__ import annotations
 
+import json
 import logging
 import os
 import re
 import threading
 import uuid
-from datetime import date
+from datetime import date, datetime, timezone
 from email import message_from_bytes, policy as email_policy
 from pathlib import Path
 
@@ -59,20 +62,83 @@ def _run_dir(run_id: str) -> Path:
     return settings().output_dir / run_id
 
 
+def _read_status(out: Path) -> dict | None:
+    try:
+        return json.loads((out / "status.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return None
+
+
+def _write_status(out: Path, **fields) -> None:
+    out.mkdir(parents=True, exist_ok=True)
+    data = {**(_read_status(out) or {}), **fields}
+    tmp = out / "status.json.tmp"
+    tmp.write_text(json.dumps(data), encoding="utf-8")
+    tmp.replace(out / "status.json")
+
+
+def _current_status(run_id: str, out: Path) -> dict | None:
+    if run_id in _status:
+        return _status[run_id]
+    saved = _read_status(out)
+    if saved and saved.get("status") in {"running", "failed"} and not (out / "run.json").exists():
+        if saved["status"] == "running":  # the API restarted mid-run: that run will never finish
+            return {"status": "failed", "error": "the API restarted before this run finished"}
+        return {"status": "failed", "error": saved.get("error", "run failed")}
+    return {"status": "done"} if (out / "run.json").exists() else None
+
+
 def _execute(run_id: str, upload: Path, analyzer: str, as_of: date | None) -> None:
+    out = settings().output_dir / run_id
     try:
         with _lock:
             run(settings(input_path=upload, analyzer=analyzer, as_of=as_of), run_id=run_id)
         _status[run_id] = {"status": "done"}
+        _write_status(out, status="done")
     except Exception as exc:  # noqa: BLE001 - surfaced to the pane, never a 500
         log.exception("run %s failed", run_id)
         _status[run_id] = {"status": "failed", "error": f"{type(exc).__name__}: {exc}"[:500]}
+        _write_status(out, **_status[run_id])
 
 
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "version": app.version, "test_mode": True,
             "llm_configured": bool(os.getenv("OPENAI_API_KEY"))}
+
+
+@app.get("/runs")
+def list_runs(limit: int = 20) -> dict:
+    limit = max(1, min(int(limit), 100))
+    root = settings().output_dir
+    candidates = []  # cheap pass: status.json and file times only; run.json (with every record) is read later
+    for out in (p for p in root.glob("*") if p.is_dir() and RUN_ID.match(p.name)) if root.exists() else []:
+        status = _current_status(out.name, out)
+        if status is None:
+            continue
+        saved = _read_status(out) or {}
+        run_json = out / "run.json"
+        started = saved.get("started_at") or (datetime.fromtimestamp(run_json.stat().st_mtime, timezone.utc)
+                                              .isoformat(timespec="seconds") if run_json.exists() else None)
+        candidates.append((started or "", out, saved, status))
+    candidates.sort(key=lambda c: c[0], reverse=True)
+    rows = []
+    for started, out, saved, status in candidates[:limit]:
+        summary = {}
+        if (out / "run.json").exists():
+            try:
+                summary = load_run(out).get("summary", {})
+            except (OSError, ValueError):
+                summary = {}
+        row = {"run_id": out.name, "status": status["status"],
+               "as_of_date": summary.get("as_of_date") or saved.get("as_of"),
+               "analyzer": summary.get("analyzer") or saved.get("analyzer"), "started_at": started or None,
+               "action_sent": summary.get("action_sent"), "action_drafted": summary.get("action_drafted"),
+               "action_failed": summary.get("action_failed")}
+        if status.get("error"):
+            row["error"] = status["error"]
+        rows.append(row)
+    return {"runs": rows}
 
 
 @app.post("/runs", status_code=202)
@@ -93,6 +159,8 @@ async def create_run(file: UploadFile = File(...), analyzer: str = Form("auto"),
     upload.parent.mkdir(parents=True, exist_ok=True)
     upload.write_bytes(data)
     _status[run_id] = {"status": "running"}
+    _write_status(settings().output_dir / run_id, status="running", analyzer=analyzer, as_of=as_of,
+                  started_at=datetime.now(timezone.utc).isoformat(timespec="seconds"))
     threading.Thread(target=_execute, args=(run_id, upload, analyzer, as_of_date), daemon=True).start()
     return {"run_id": run_id, "status": "running"}
 
@@ -100,7 +168,7 @@ async def create_run(file: UploadFile = File(...), analyzer: str = Form("auto"),
 @app.get("/runs/{run_id}")
 def get_run(run_id: str) -> dict:
     out = _run_dir(run_id)
-    status = _status.get(run_id) or ({"status": "done"} if (out / "run.json").exists() else None)
+    status = _current_status(run_id, out)
     if status is None:
         raise HTTPException(404, "run not found")
     if status["status"] != "done":
