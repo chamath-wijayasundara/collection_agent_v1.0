@@ -82,3 +82,14 @@ def test_render_grid_keeps_edits_and_input_untouched(monkeypatch):
     assert "::auto_unique_id::" not in df.columns
     assert list(view.data.columns) == list(df.columns)
     assert view.data.loc[0, "Decision"] == "APPROVE"
+
+
+def test_render_grid_hides_grid_chrome(monkeypatch):
+    from collections_agent.ui import grid
+
+    seen = {}
+    monkeypatch.setattr(grid, "AgGrid", lambda data, **kw: seen.update(kw))
+    grid.render_grid(review_table(RECORDS), key="k")
+    assert {k: seen[k] for k in ("show_search", "show_toolbar", "show_download_button", "enable_enterprise_modules")} == {
+        "show_search": False, "show_toolbar": False, "show_download_button": False, "enable_enterprise_modules": False}
+    assert seen["data_return_mode"] == "AS_INPUT"

@@ -124,7 +124,8 @@ def render_grid(df: pd.DataFrame, key: str, *, editable_decision: bool = False, 
     result = AgGrid(
         df.copy(), gridOptions=grid_options(df, editable_decision=editable_decision), key=key, height=height,
         theme=theme(), allow_unsafe_jscode=True, enable_enterprise_modules=False,
-        update_on=["cellValueChanged", "selectionChanged"], data_return_mode="AS_INPUT",  # filters must not drop edits show_toolbar=False, show_search=False,
+        update_on=["cellValueChanged", "selectionChanged"], show_toolbar=False, show_search=False,
+        data_return_mode="AS_INPUT",  # every row comes back, so a filter can't drop edits
         show_download_button=False,
     )
     data = getattr(result, "data", None) if result is not None else None

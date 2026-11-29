@@ -111,3 +111,22 @@ def test_list_runs_legacy_and_limit(client, tmp_path):
     row = next(r for r in client.get("/runs").json()["runs"] if r["run_id"] == run_id)
     assert row["status"] == "done" and row["started_at"]  # taken from the run.json file time
     assert len(client.get("/runs?limit=0").json()["runs"]) == 1  # clamped to 1
+
+
+def test_list_runs_loads_only_the_runs_it_returns(client, tmp_path, monkeypatch):
+    import json as _json
+
+    from collections_agent import api
+
+    for i in range(5):
+        out = tmp_path / "api" / "runs" / f"20261129-0000000{i}"
+        out.mkdir(parents=True)
+        (out / "status.json").write_text(_json.dumps({"status": "done", "analyzer": "rules", "as_of": None,
+                                                      "started_at": f"2026-11-29T10:0{i}:00+00:00"}))
+        (out / "run.json").write_text(_json.dumps({"summary": {"as_of_date": "2026-03-25"}, "records": []}))
+    calls = []
+    real = api.load_run
+    monkeypatch.setattr(api, "load_run", lambda out: calls.append(out) or real(out))
+    runs = client.get("/runs?limit=2").json()["runs"]
+    assert [r["run_id"] for r in runs] == ["20261129-00000004", "20261129-00000003"]
+    assert len(calls) == 2

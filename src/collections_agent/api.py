@@ -111,31 +111,34 @@ def health() -> dict:
 def list_runs(limit: int = 20) -> dict:
     limit = max(1, min(int(limit), 100))
     root = settings().output_dir
-    rows = []
+    candidates = []  # cheap pass: status.json and file times only; run.json (with every record) is read later
     for out in (p for p in root.glob("*") if p.is_dir() and RUN_ID.match(p.name)) if root.exists() else []:
-        saved = _read_status(out) or {}
         status = _current_status(out.name, out)
         if status is None:
             continue
-        summary = {}
+        saved = _read_status(out) or {}
         run_json = out / "run.json"
-        if run_json.exists():
+        started = saved.get("started_at") or (datetime.fromtimestamp(run_json.stat().st_mtime, timezone.utc)
+                                              .isoformat(timespec="seconds") if run_json.exists() else None)
+        candidates.append((started or "", out, saved, status))
+    candidates.sort(key=lambda c: c[0], reverse=True)
+    rows = []
+    for started, out, saved, status in candidates[:limit]:
+        summary = {}
+        if (out / "run.json").exists():
             try:
                 summary = load_run(out).get("summary", {})
             except (OSError, ValueError):
                 summary = {}
-        started = saved.get("started_at") or (datetime.fromtimestamp(run_json.stat().st_mtime, timezone.utc)
-                                              .isoformat(timespec="seconds") if run_json.exists() else None)
         row = {"run_id": out.name, "status": status["status"],
                "as_of_date": summary.get("as_of_date") or saved.get("as_of"),
-               "analyzer": summary.get("analyzer") or saved.get("analyzer"), "started_at": started,
+               "analyzer": summary.get("analyzer") or saved.get("analyzer"), "started_at": started or None,
                "action_sent": summary.get("action_sent"), "action_drafted": summary.get("action_drafted"),
                "action_failed": summary.get("action_failed")}
         if status.get("error"):
             row["error"] = status["error"]
         rows.append(row)
-    rows.sort(key=lambda r: r["started_at"] or "", reverse=True)
-    return {"runs": rows[:limit]}
+    return {"runs": rows}
 
 
 @app.post("/runs", status_code=202)

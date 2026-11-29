@@ -4,6 +4,7 @@ Pure functions over the API's run records; no Streamlit and no business rules he
 """
 from __future__ import annotations
 
+import hashlib
 import io
 import math
 
@@ -121,6 +122,11 @@ def amount_stats(rows: list[dict]) -> tuple[float, int]:
     values = [float(r["Amount"]) for r in rows
               if isinstance(r.get("Amount"), (int, float)) and not _missing(r.get("Amount"))]
     return sum(values), len(values)
+
+
+def upload_fingerprint(name: str, data: bytes) -> str:
+    """Identifies an upload by name and content, so a re-saved file with the same name counts as new."""
+    return f"{name}:{len(data)}:{hashlib.sha1(data).hexdigest()}"
 
 
 def read_ar_preview(data: bytes) -> tuple[str, pd.DataFrame]:

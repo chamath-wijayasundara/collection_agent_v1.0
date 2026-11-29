@@ -5,7 +5,7 @@ import pytest
 pd = pytest.importorskip("pandas")
 
 from collections_agent.ui.sheets import (  # noqa: E402
-    DECISIONS, FINAL_SHEET, REVIEW_SHEET, STAGE_SHEETS, SUMMARY_LABELS, amount_stats, awaiting_count,
+    DECISIONS, FINAL_SHEET, upload_fingerprint, REVIEW_SHEET, STAGE_SHEETS, SUMMARY_LABELS, amount_stats, awaiting_count,
     changed_decisions, fill_awaiting, final_table, read_ar_preview, review_table, stage_table,
 )
 
@@ -123,3 +123,8 @@ def test_ar_preview_first_sheet_fallback():
 def test_ar_preview_rejects_non_xlsx(data):
     with pytest.raises(ValueError, match="upload an .xlsx workbook"):
         read_ar_preview(data)
+
+
+def test_upload_fingerprint_sees_content_changes():
+    assert upload_fingerprint("ar.xlsx", b"PK1") != upload_fingerprint("ar.xlsx", b"PK2")
+    assert upload_fingerprint("ar.xlsx", b"PK1") == upload_fingerprint("ar.xlsx", b"PK1")

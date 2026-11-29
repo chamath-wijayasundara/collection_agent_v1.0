@@ -16,7 +16,7 @@ from collections_agent.ui.client import ApiError, CollectionsClient
 from collections_agent.ui.grid import load_css, render_grid
 from collections_agent.ui.sheets import (
     FINAL_SHEET, REVIEW_SHEET, STAGE_SHEETS, SUMMARY_LABELS, amount_stats, awaiting_count, changed_decisions,
-    fill_awaiting, final_table, read_ar_preview, review_table, stage_table,
+    fill_awaiting, final_table, read_ar_preview, review_table, stage_table, upload_fingerprint,
 )
 
 SUMMARY = "Summary"
@@ -55,6 +55,7 @@ def _load_run(state: dict) -> None:
     ss.review_version += 1
     ss.files = None
     ss.drafts = {}
+    ss.recent_runs = None  # refetch File ▸ Open recent
 
 
 def _reset() -> None:
@@ -94,9 +95,24 @@ def _do_run() -> None:
         return _banner("error", "Upload the AR workbook first.")
     try:
         started = client.start_run(upload["bytes"], upload["name"], ss.get("analyzer", "auto"), ss.get("as_of"))
-        done = _wait(started["run_id"])
     except ApiError as e:
         return _banner("error", e.message)
+    # Remember the run before waiting: a click during the wait stops this script, and the next rerun resumes it.
+    ss.pending_run = started["run_id"]
+    st.query_params["run"] = started["run_id"]
+    st.rerun()  # redraw with the ribbon disabled, then wait
+
+
+
+
+def _resume_pending() -> None:
+    run_id = ss.pending_run
+    try:
+        done = _wait(run_id)
+    except ApiError as e:
+        return _banner("error", f"{e.message}. Run {run_id} is still pending; it will be picked up again.")
+    ss.pending_run = None
+    ss.recent_runs = None
     if done.get("status") != "done":
         return _banner("error", done.get("error") or "The run failed")
     _load_run(done)
@@ -109,10 +125,12 @@ def _open(run_id: str) -> None:
     ss.banner = None
     try:
         state = client.get_run(run_id)
-        if state.get("status") == "running":
-            state = _wait(run_id)
     except ApiError as e:
         return _banner("error", f"Run not found: {run_id}" if e.status == 404 else e.message)
+    if state.get("status") == "running":
+        ss.pending_run = run_id
+        st.query_params["run"] = run_id
+        st.rerun()
     if state.get("status") != "done":
         ss.run_state, ss.run_id = None, None
         return _banner("error", state.get("error") or f"Run {run_id} failed")
@@ -168,18 +186,19 @@ def _fill(decision: str) -> None:
 
 # ---------------------------------------------------------------- first load: ?run=<id>
 
-if not ss.get("run_state") and not ss.get("_param_checked"):
-    ss._param_checked = True
+if not ss.get("run_state") and not ss.get("pending_run") and not ss.get("_param_checked") and not api_down:
+    ss._param_checked = True  # only once the API answered, so a link opened while it was down loads later
     wanted = st.query_params.get("run")
-    if wanted and not api_down:
+    if wanted:
         try:
             state = client.get_run(wanted)
             if state.get("status") == "done":
                 _load_run(state)
                 ss.sheet = SUMMARY
+            elif state.get("status") == "running":
+                ss.pending_run = wanted
             else:
-                _banner("error" if state.get("status") == "failed" else "info",
-                        state.get("error") or f"Run {wanted} is still running; open it from File ▸ Open recent.")
+                _banner("error", state.get("error") or f"Run {wanted} failed")
         except ApiError as e:
             if e.status == 404:
                 _banner("error", f"Run not found: {wanted}")
@@ -216,12 +235,13 @@ def _group(key: str, caption: str):
 
 
 def _recent_runs() -> list[dict]:
-    if api_down:
-        return []
-    try:
-        return client.list_runs(20)
-    except ApiError:
-        return []
+    """Cached in the session; refetched after a run, an open, a release or File ▸ Refresh."""
+    if ss.get("recent_runs") is None and not api_down:
+        try:
+            ss.recent_runs = client.list_runs(20)
+        except ApiError:
+            return []
+    return ss.get("recent_runs") or []
 
 
 def _run_label(r: dict) -> str:
@@ -242,6 +262,8 @@ def _exports() -> dict[str, bytes]:
     return ss.get("files") or {}
 
 
+busy = api_down or bool(ss.get("pending_run"))
+
 with st.container(key="xl-ribbon"):
     file_tab, home_tab, review_tab = st.tabs(["File", "Home", "Review"])
 
@@ -252,8 +274,12 @@ with st.container(key="xl-ribbon"):
             labels = {_run_label(r): r["run_id"] for r in runs}
             choice = st.selectbox("Recent runs", list(labels) or ["No runs yet"], key="recent",
                                   label_visibility="collapsed")
-            if st.button("Open", key="open_recent", disabled=api_down or not labels):
+            o1, o2 = st.columns(2)
+            if o1.button("Open", key="open_recent", disabled=busy or not labels, use_container_width=True):
                 _open(labels[choice])
+            if o2.button("Refresh", key="refresh_recent", disabled=api_down, use_container_width=True):
+                ss.recent_runs = None
+                st.rerun()
         with c2, _group("new", "New"):
             if st.button("New", key="new", help="Clear this session and start again"):
                 _reset()
@@ -268,15 +294,22 @@ with st.container(key="xl-ribbon"):
         c1, c2, c3 = st.columns([3, 5, 4])
         with c1, _group("workbook", "Workbook"):
             up = st.file_uploader("AR workbook (.xlsx)", type=["xlsx"], key="uploader", label_visibility="collapsed")
-            if up is not None and (ss.get("upload") or {}).get("name") != up.name:
-                ss.upload = {"name": up.name, "bytes": up.getvalue()}
+            if up is not None:
+                data = up.getvalue()
+                fp = upload_fingerprint(up.name, data)
+                if (ss.get("upload") or {}).get("fingerprint") != fp:
+                    ss.upload = {"name": up.name, "bytes": data, "fingerprint": fp}
+                    ss.pop("ar_preview", None)
+                    ss.sheet = AR_DATA
+                ss._had_upload = True
+            elif ss.pop("_had_upload", False):  # the user removed the file from the uploader
+                ss.pop("upload", None)
                 ss.pop("ar_preview", None)
-                ss.sheet = AR_DATA
         with c2, _group("run", "Run"):
             a, b, c = st.columns([2, 2, 3], vertical_alignment="bottom")
             a.selectbox("Analyzer", ANALYZERS, key="analyzer")
             b.date_input("As of", value=None, key="as_of", help="Leave blank to use Controls!B2")
-            if c.button("▶ Run Collections", key="run", type="primary", disabled=api_down or not ss.get("upload"),
+            if c.button("▶ Run Collections", key="run", type="primary", disabled=busy or not ss.get("upload"),
                         use_container_width=True):
                 _do_run()
         with c3, _group("export", "Export"):
@@ -299,8 +332,14 @@ with st.container(key="xl-ribbon"):
                 _fill("HOLD")
         with c3, _group("release", "Release"):
             if st.button("Release decisions", key="release", type="primary", use_container_width=True,
-                         disabled=api_down or not ss.get("run_id")):
+                         disabled=busy or not ss.get("run_id")):
                 _do_release()
+
+
+# ---------------------------------------------------------------- a run in progress (started here or resumed)
+
+if ss.get("pending_run") and not api_down:
+    _resume_pending()
 
 
 # ---------------------------------------------------------------- banners
@@ -424,7 +463,7 @@ with st.container(key="xl-sheets"):
 with st.container(key="xl-status"):
     s1, s2 = st.columns([3, 2])
     total, count = amount_stats(selected or view_rows)
-    state = "API not reachable" if api_down else ("Ready" if not False else "Running…")
+    state = "API not reachable" if api_down else ("Running…" if ss.get("pending_run") else "Ready")
     mode = "" if api_down else (" · LLM configured" if health.get("llm_configured") else " · Rules only")
     run_part = f" · Run {ss.run_id}" if ss.get("run_id") else ""
     s1.caption(f"{state}{run_part} · {len(view_rows)} rows{mode}")

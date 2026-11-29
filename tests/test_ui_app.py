@@ -186,3 +186,45 @@ def test_open_recent_lists_runs(fake):
 def test_untrusted_text_not_in_html(fake):
     at = _loaded(fake)
     assert not any("<b>price</b>" in t for t in _texts(at, "markdown"))
+
+
+class Interrupted(FakeClient):
+    def wait_for_run(self, run_id, on_tick=None, **kw):
+        raise ApiError(0, "Request timed out after 30 s")
+
+
+def test_run_id_kept_when_wait_interrupted():
+    fake = Interrupted()
+    at = _app(fake)
+    at.session_state["upload"] = {"name": "ar.xlsx", "bytes": b"PK.."}
+    at.run()
+    at.button(key="run").click().run()
+    assert at.session_state["pending_run"] == "r1"
+    assert at.query_params["run"] in ("r1", ["r1"])
+    assert at.button(key="run").disabled
+
+
+def test_pending_run_resumes(fake):
+    at = _app(fake)
+    at.session_state["pending_run"] = "r1"
+    at.run()
+    assert not at.exception
+    assert at.session_state["run_id"] == "r1" and not at.session_state["pending_run"]
+
+
+def test_run_param_loads_after_api_recovers(fake):
+    at = _app(fake)
+    at.query_params["run"] = "r1"
+    fake.down = ApiError(0, "Cannot reach the Collections API (refused)")
+    at.run()
+    fake.down = None
+    at.run()
+    assert at.session_state["run_id"] == "r1"
+
+
+def test_recent_runs_not_refetched_every_rerun(fake):
+    at = _app(fake)
+    at.run()
+    at.run()
+    at.run()
+    assert len([c for c in fake.calls if c[0] == "list_runs"]) == 1
