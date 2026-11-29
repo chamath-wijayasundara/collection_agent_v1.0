@@ -13,7 +13,7 @@ cp .env.example .env                           # add OPENAI_API_KEY (needed for 
 uv run collections-agent --analyzer rules      # offline: keyword analyzer, no API key needed
 uv run collections-agent                       # auto: LLM (gpt-6-luna) if OPENAI_API_KEY is set, else rules
 uv run collections-agent --analyzer agent      # tool-calling LangChain agent (create_agent)
-uv run pytest -q                               # 101 tests, offline (UI tests need: uv sync --extra ui)
+uv run pytest -q                               # 118 tests, offline (UI tests need: uv sync --extra ui); see Testing
 ```
 
 Options: `--as-of YYYY-MM-DD` (overrides `Controls!B2`), `--model`, `--escalation-review-amount 20000`, `--no-credit-review`, `--fresh` (ignore the send log), `--input`, `--inbox`, `--out`, `--state`, `-v`.
@@ -32,7 +32,78 @@ uv run collections-api      # terminal 1: the API on :8000
 uv run collections-ui       # terminal 2: the UI on http://localhost:8501
 ```
 
-`COLLECTIONS_API_URL` (default `http://127.0.0.1:8000`) and `COLLECTIONS_UI_PORT` (default 8501) configure it. It shows the same sheets as the add-in (`CA Initial` … `CA Escalation`, `CA Final Actions`, `CA Review`), plus a Summary and a preview of the uploaded `AR_Data`. On CA Review, set Decision to APPROVE or HOLD (held drafts can be approved later), read the draft email beside the selected row, and release. Excel and the browser share runs: **File ▸ Open recent** lists runs started from either, and `?run=<id>` links reopen a run. The UI only talks to the API over HTTP, so there is still one engine and one review gate.
+`COLLECTIONS_API_URL` (default `http://127.0.0.1:8000`) and `COLLECTIONS_UI_PORT` (default 8501) configure it. It shows the same sheets as the add-in (`CA Initial` … `CA Escalation`, `CA Final Actions`, `CA Review`), plus a Summary and a preview of the uploaded `AR_Data`. While a run is in progress, the UI shows the pipeline live: Ingest → Stage → Match replies → Analyse → Decide & act → Report. The active step pulses and has a progress bar, and counters (rows, staged, replies, sent, drafted…) update as the API reports progress (`GET /runs/{id}` returns `progress` while running). The finished diagram stays on the Summary sheet. On CA Review, set Decision to APPROVE or HOLD (held drafts can be approved later), read the draft email beside the selected row, and release. Excel and the browser share runs: **File ▸ Open recent** lists runs started from either, and `?run=<id>` links reopen a run. The UI only talks to the API over HTTP, so there is still one engine and one review gate.
+
+## Testing
+
+### Automated checks (no Excel needed)
+
+```bash
+uv sync --extra ui                 # the UI tests need streamlit, streamlit-aggrid and httpx
+uv run pytest -q                   # 118 tests, offline: ingest, stages, matching, analysis, policy, pipeline, API, review, UI
+
+cd excel_addin
+npm install
+npm run typecheck && npm test && npm run build   # tsc, vitest (sheet shaping, sanitising, decision parsing), production bundle
+npm run manifest:validate                        # checks manifest.xml
+```
+
+No Excel is opened by these checks. `tests/test_api_and_review.py` runs the full upload → run → release → download flow against the API; `tests/test_ui_*.py` drive the Streamlit app with a fake API client.
+
+### Streamlit UI by hand
+
+Start `uv run collections-api` and `uv run collections-ui`, upload `docs/Collection Email Automation Synthetic Data.xlsx` on the Home tab, pick an analyzer and click **▶ Run Collections**. Watch the workflow diagram step through the pipeline, then check the Summary, the stage sheets and CA Review (set decisions, read a draft, release).
+
+### Excel add-in by hand (macOS)
+
+**1. Start the two servers.**
+
+```bash
+# terminal 1 (repo root)
+uv run collections-api             # http://127.0.0.1:8000
+
+# terminal 2
+cd excel_addin
+npm run certs                      # first time only: installs a localhost certificate Excel trusts
+npm run dev                        # https://localhost:3100, forwards /api to :8000
+```
+
+To check this step, open https://localhost:3100/taskpane.html in a browser. It should load with no certificate warning.
+
+**2. Load the add-in into Excel.**
+
+```bash
+mkdir -p ~/Library/Containers/com.microsoft.Excel/Data/Documents/wef
+cp excel_addin/manifest.xml ~/Library/Containers/com.microsoft.Excel/Data/Documents/wef/
+```
+
+Restart Excel and open `docs/Collection Email Automation Synthetic Data.xlsx`. Then go to **Insert ▸ Add-ins ▸ My Add-ins ▸ Developer Add-ins ▸ Collections Agent**. A **Collections** button appears on the Home tab.
+
+- **Windows:** put `manifest.xml` in a shared folder, add that folder under **File ▸ Options ▸ Trust Center ▸ Trusted Add-in Catalogs**, then **Insert ▸ My Add-ins ▸ Shared Folder**.
+- **Excel on the web:** **Insert ▸ Add-ins ▸ More Add-ins ▸ Upload My Add-in**, then choose `manifest.xml`.
+
+**3. Walk through the flow.**
+
+1. **Run collections.** When the run finishes, these sheets appear: `CA Initial`, `CA R1`, `CA R2`, `CA R3`, `CA Escalation`, `CA Final Actions` and `CA Review`.
+2. **Check the numbers.** With the rules analyzer, expect 300 rows in `CA Final Actions`, stages 1 / 2 / 5 / 6 / 202 (Initial / R1 / R2 / R3 / Escalation), 187 sent, and 29 drafts in `CA Review`. The LLM analyzer can give different counts.
+3. **Review.** `CA Review` is locked except the yellow **Decision** column: editing any other cell should be refused. The Decision drop-down offers only APPROVE and HOLD.
+4. **Release.** Set some rows to APPROVE and some to HOLD, enter your name and click **Release decisions**. The sheets refresh: APPROVE rows become SENT, HOLD rows stay drafts. The emails are written as `.eml` files to `outputs/api/runs/<run_id>/outbox/sent/`; nothing is actually sent, because TEST_MODE is always on in the API.
+5. **Reopen.** Close the pane, open it again and release one more decision. This still works because the run id is saved in the workbook's document settings.
+6. **Edge cases.**
+   - Rename a sheet of your own to `CA Review` and run again: the add-in refuses with a message rather than overwriting it.
+   - Customer text that starts with `=` shows as plain text, not as a formula.
+   - The results.xlsx download link: some task-pane web views block downloads. The same file is in `outputs/api/runs/<run_id>/`.
+
+Runs started from Excel also appear in the Streamlit UI under **File ▸ Open recent**, so the two can be compared side by side. The live workflow diagram is only in the Streamlit UI; the Excel pane waits until the run is done.
+
+**Not yet verified in a real Excel host.** Record the result of these when you test:
+
+- [ ] The pane loads after sideloading on Mac, Windows and the web
+- [ ] Sheets are created with the owner marker, and a user sheet named `CA Review` is refused with a message
+- [ ] `CA Review` is protected except the Decision column, and its drop-down offers APPROVE / HOLD
+- [ ] Customer text starting with `=` shows as text, not a formula
+- [ ] Release works after reopening the pane, using the run id from document settings
+- [ ] The results.xlsx download link opens on desktop
 
 ## How it works
 

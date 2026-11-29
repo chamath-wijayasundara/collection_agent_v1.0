@@ -142,3 +142,26 @@ def test_one_failure_does_not_stop_the_batch(tmp_path):
     assert recs["INV-2026-10014"]["classification"] == "UNCLEAR"
     assert recs["INV-2026-10014"]["final_action"] == "DRAFTED"
     assert len(res.records) == 300
+
+
+def test_progress_events_follow_the_pipeline(tmp_path):
+    from collections_agent.pipeline import STEPS
+
+    cfg = Settings(input_path=DATASET, inbox_path=INBOX, output_dir=tmp_path / "out", state_dir=tmp_path / "state")
+    events = []
+    res = run(cfg, analyzer=RuleBasedAnalyzer(), progress=events.append)
+    order = list(dict.fromkeys(e["step"] for e in events))
+    assert order == list(STEPS)
+    assert all(0 <= e["done"] <= e["total"] for e in events)
+    last = events[-1]["counts"]
+    assert last["rows"] == 300 and last["staged"] == sum(res.summary[f"stage_{s}"] for s in ("initial", "r1", "r2", "r3", "escalation"))
+    assert last["sent"] == res.summary["action_sent"] and last["drafted"] == res.summary["action_drafted"]
+    assert last["replies"] == res.summary["responses_matched"] == last["analysed"]
+
+
+def test_progress_callback_errors_do_not_break_the_run(tmp_path):
+    cfg = Settings(input_path=DATASET, inbox_path=INBOX, output_dir=tmp_path / "out", state_dir=tmp_path / "state")
+
+    def boom(_):
+        raise RuntimeError("listener bug")
+    assert len(run(cfg, analyzer=RuleBasedAnalyzer(), progress=boom).records) == 300

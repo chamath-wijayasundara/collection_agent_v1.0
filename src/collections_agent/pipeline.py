@@ -12,6 +12,7 @@ from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
+from typing import Callable
 
 from .analysis import Analyzer, LLMAnalyzer, RuleBasedAnalyzer, unclear
 from .audit import AuditLog
@@ -81,10 +82,28 @@ def _base_record(row) -> dict:
     }
 
 
+ProgressFn = Callable[[dict], None]
+STEPS = ("ingest", "stage", "match", "analyse", "decide", "report")
+
+
 def run(cfg: Settings, *, analyzer: Analyzer | None = None, mailbox: MailboxProvider | None = None,
-        sender=None, fresh: bool = False, run_id: str | None = None) -> RunResult:
+        sender=None, fresh: bool = False, run_id: str | None = None, progress: ProgressFn | None = None) -> RunResult:
+    """`progress`, when given, receives {"step", "done", "total", "counts"} as the run moves through STEPS."""
+    counts: dict[str, int] = {}
+
+    def emit(step: str, done: int, total: int, **more: int) -> None:
+        if progress is None:
+            return
+        counts.update(more)
+        try:
+            progress({"step": step, "done": done, "total": total, "counts": dict(counts)})
+        except Exception:  # noqa: BLE001 - a progress listener must never break the run
+            log.debug("progress callback failed", exc_info=True)
+
+    emit("ingest", 0, 1)
     ingest = load_ar(cfg.input_path, cfg.as_of)
     as_of = ingest.as_of
+    emit("ingest", 1, 1, rows=len(ingest.rows))
     run_id = run_id or f"{as_of:%Y%m%d}-{datetime.now():%H%M%S}"
     out_dir = Path(cfg.output_dir) / run_id
     audit = AuditLog(out_dir / "audit.jsonl", run_id)
@@ -100,15 +119,19 @@ def run(cfg: Settings, *, analyzer: Analyzer | None = None, mailbox: MailboxProv
     send_log = SendLog(Path(cfg.state_dir) / "send_log.json", cfg.escalation_cooldown_days)
     if fresh:
         send_log.data = {}
+    stage_counts = Counter(i.stage.value for i in staged)
+    emit("stage", 1, 1, staged=len(staged), **{f"stage_{s.lower()}": n for s, n in stage_counts.items()})
 
     # 1) deterministic matching for every staged invoice
     matches: dict[str, MatchResult] = {}
-    for inv in staged:
+    emit("match", 0, len(staged), replies=0)
+    for n, inv in enumerate(staged, 1):
         try:
             matches[inv.document_number] = match_replies(inv, messages, as_of, cfg.match_threshold)
         except Exception as exc:  # noqa: BLE001
             matches[inv.document_number] = MatchResult()
             audit.event("error", step="match", document_number=inv.document_number, error=repr(exc))
+        emit("match", n, len(staged), replies=sum(1 for m in matches.values() if m.messages))
 
     # 2) analysis only where something matched (no LLM call for invoices without replies)
     to_analyse = [i for i in staged if matches[i.document_number].messages]
@@ -121,17 +144,28 @@ def run(cfg: Settings, *, analyzer: Analyzer | None = None, mailbox: MailboxProv
 
     workers = cfg.llm_max_concurrency if getattr(analyzer, "name", "") in ("llm", "agent") else 1
     analyses: dict[str, ResponseAnalysis] = {}
+    emit("analyse", 0, len(to_analyse), analysed=0)
     if to_analyse:  # first call alone: a bad key or model name trips the breaker after one request, not one per worker
         doc, first = analyse(to_analyse[0])
         analyses[doc] = first
+        emit("analyse", 1, len(to_analyse), analysed=1)
     with ThreadPoolExecutor(max_workers=max(1, workers)) as pool:
-        analyses.update(pool.map(analyse, to_analyse[1:]))
+        for doc, a in pool.map(analyse, to_analyse[1:]):
+            analyses[doc] = a
+            emit("analyse", len(analyses), len(to_analyse), analysed=len(analyses))
     for doc, a in analyses.items():
         audit.event("analysis", document_number=doc, analyzer=getattr(analyzer, "name", "?"),
                     match_confidence=matches[doc].confidence, match_reasons=matches[doc].reasons, **a.model_dump())
 
     # 3) decide + act, per invoice, never stopping the batch
     records: list[dict] = []
+
+    def emit_decide() -> None:
+        acts = Counter(r.get("final_action") for r in records)
+        emit("decide", len(records), len(ingest.rows), review=sum(1 for r in records if r.get("human_review_needed") == "Yes"),
+             **{k.lower(): acts.get(k, 0) for k in ("SENT", "DRAFTED", "IGNORED", "FAILED")})
+
+    emit_decide()
     for row in ingest.rows:
         rec = _base_record(row)
         inv = row.invoice
@@ -141,6 +175,7 @@ def run(cfg: Settings, *, analyzer: Analyzer | None = None, mailbox: MailboxProv
             audit.event("row", source_row=row.source_row, document_number=row.document_number,
                         action=rec["final_action"], reason_code=row.reason_code, reason=row.reason)
             records.append(rec)
+            emit_decide()
             continue
         match = matches.get(inv.document_number, MatchResult())
         analysis = analyses.get(inv.document_number)
@@ -182,6 +217,7 @@ def run(cfg: Settings, *, analyzer: Analyzer | None = None, mailbox: MailboxProv
                     human_review=rec.get("human_review_needed"), reason_codes=rec.get("review_reason_codes"),
                     action=rec.get("final_action"), detail=rec.get("action_detail"), artifact=rec.get("artifact"))
         records.append(rec)
+        emit_decide()
 
     send_log.save()
     lists = split_by_stage(staged)
@@ -197,8 +233,10 @@ def run(cfg: Settings, *, analyzer: Analyzer | None = None, mailbox: MailboxProv
         "data_warnings": len(ingest.warnings),
     }
     assert len(records) == len(ingest.rows), "every input row must have exactly one final action"
+    emit("report", 0, 1)
     workbook = write_outputs(records, summary, out_dir)
     save_run(out_dir, records, summary)
+    emit("report", 1, 1)
     audit.event("run_end", **summary)
     audit.close()
     return RunResult(run_id=run_id, out_dir=out_dir, workbook=workbook, records=records, summary=summary)
