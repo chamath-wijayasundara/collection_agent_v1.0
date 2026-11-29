@@ -1,0 +1,61 @@
+import pytest
+
+pytest.importorskip("st_aggrid")
+
+from collections_agent.ui.grid import column_letter, grid_options, load_css  # noqa: E402
+from collections_agent.ui.sheets import final_table, review_table  # noqa: E402
+
+from .test_ui_sheets import RECORDS  # noqa: E402
+
+
+def _leaf(opts, name):
+    return next(c["children"][0] for c in opts["columnDefs"]
+                if c.get("children") and c["children"][0]["field"] == name)
+
+
+def _leaves(opts):
+    return [c["children"][0] for c in opts["columnDefs"] if c.get("children")]
+
+
+def test_letters_rownum_and_pinning():
+    opts = grid_options(review_table(RECORDS))
+    assert opts["columnDefs"][0]["headerName"] == "#" and opts["columnDefs"][0]["pinned"] == "left"
+    assert [c["headerName"] for c in opts["columnDefs"][1:4]] == ["A", "B", "C"]
+    assert _leaf(opts, "Document Number")["pinned"] == "left" and "pinned" not in _leaf(opts, "Stage")
+    assert _leaf(opts, "_editable")["hide"] is True
+
+
+def test_column_letter():
+    assert [column_letter(n) for n in (1, 26, 27, 53)] == ["A", "Z", "AA", "BA"]
+
+
+def test_decision_editable_only_when_requested():
+    assert "cellEditor" not in _leaf(grid_options(review_table(RECORDS)), "Decision")
+    d = _leaf(grid_options(review_table(RECORDS), editable_decision=True), "Decision")
+    assert d["cellEditor"] == "agSelectCellEditor" and d["cellEditorParams"]["values"] == ["", "APPROVE", "HOLD"]
+    assert "_editable" in str(d["editable"].js_code)
+
+
+def test_defaults_and_amount_format():
+    opts = grid_options(review_table(RECORDS))
+    assert {k: opts["defaultColDef"][k] for k in ("filter", "sortable", "resizable", "editable")} == {
+        "filter": True, "sortable": True, "resizable": True, "editable": False}
+    amount = _leaf(opts, "Amount")
+    assert "valueFormatter" in amount and amount["type"] == "rightAligned"
+    assert opts["rowHeight"] == 20 and opts["headerHeight"] == 22
+
+
+def test_status_colours():
+    opts = grid_options(final_table(RECORDS))
+    style = str(_leaf(opts, "Final Action")["cellStyle"].js_code)
+    assert "#E2EFDA" in style and "#FFF2CC" in style and "#FCE4D6" in style and "#EDEDED" in style
+    assert "#FFF2CC" in str(_leaf(opts, "Human Review Needed")["cellStyle"].js_code)
+
+
+def test_no_html_renderers():
+    for opts in (grid_options(final_table(RECORDS)), grid_options(review_table(RECORDS), editable_decision=True)):
+        assert all("cellRenderer" not in c for c in _leaves(opts))
+
+
+def test_css_has_excel_green():
+    assert "#217346" in load_css()

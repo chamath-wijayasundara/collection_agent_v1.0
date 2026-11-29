@@ -1,0 +1,63 @@
+/* Excel look and feel for the Collections Agent UI. Static: never interpolate data into this file. */
+:root { --xl-green: #217346; --xl-green-dark: #185C37; --xl-grey: #F3F2F1; --xl-line: #D1D1D1; --xl-text: #201F1E; }
+
+html, body, [class*="st-"], .stApp { font-family: Calibri, "Segoe UI", sans-serif; color: var(--xl-text); }
+.stApp { background: #FFFFFF; }
+header[data-testid="stHeader"] { display: none; }
+#MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] { display: none !important; }
+.block-container, [data-testid="stMainBlockContainer"] { padding: 0 0.6rem 0.4rem 0.6rem !important; max-width: 100% !important; }
+[data-testid="stVerticalBlock"] { gap: 0.35rem; }
+
+/* Title bar */
+.st-key-xl-title { background: var(--xl-green); color: #FFFFFF; margin: 0 -0.6rem; padding: 4px 14px; }
+.st-key-xl-title p { color: #FFFFFF; margin: 0; font-size: 13px; }
+.st-key-xl-title .xl-pill { background: #FFFFFF; color: var(--xl-green); border-radius: 2px; padding: 0 6px;
+  font-size: 11px; font-weight: 700; letter-spacing: .04em; margin-left: 8px; }
+
+/* Ribbon: st.tabs restyled */
+.st-key-xl-ribbon { background: var(--xl-grey); margin: 0 -0.6rem; padding: 0 10px 4px 10px; border-bottom: 1px solid var(--xl-line); }
+.st-key-xl-ribbon [data-baseweb="tab-list"] { gap: 2px; background: var(--xl-green); margin: 0 -10px; padding: 0 8px; }
+.st-key-xl-ribbon [data-baseweb="tab"] { height: 28px; padding: 0 14px; color: #FFFFFF; font-size: 13px; border-radius: 0; }
+.st-key-xl-ribbon [data-baseweb="tab"][aria-selected="true"] { background: var(--xl-grey); color: var(--xl-green); font-weight: 600; }
+.st-key-xl-ribbon [data-baseweb="tab-highlight"], .st-key-xl-ribbon [data-baseweb="tab-border"] { display: none; }
+.st-key-xl-ribbon [data-baseweb="tab-panel"] { padding-top: 6px; }
+[class*="st-key-xl-group"] { border-right: 1px solid var(--xl-line); padding: 2px 10px 0 6px; min-height: 92px; }
+.xl-group-caption { font-size: 11px; color: #605E5C; text-align: center; margin-top: 2px; }
+.st-key-xl-ribbon button { border-radius: 2px; font-size: 13px; padding: 2px 10px; min-height: 28px; }
+.st-key-xl-ribbon button[kind="primary"] { background: var(--xl-green); border-color: var(--xl-green); }
+.st-key-xl-ribbon button[kind="primary"]:hover { background: var(--xl-green-dark); }
+.st-key-xl-ribbon label p { font-size: 12px; }
+.st-key-xl-ribbon [data-testid="stFileUploaderDropzone"] { padding: 4px 8px; min-height: 0; }
+.st-key-xl-ribbon [data-testid="stFileUploaderDropzoneInstructions"] small { display: none; }
+
+/* Name box + formula bar */
+.st-key-xl-fx { border: 1px solid var(--xl-line); display: flex; font-size: 13px; background: #FFFFFF; }
+.st-key-xl-fx p { margin: 0; }
+.xl-fx { display: flex; align-items: stretch; border: 1px solid var(--xl-line); font-size: 13px; height: 24px; }
+.xl-namebox { width: 140px; border-right: 1px solid var(--xl-line); padding: 2px 6px; white-space: nowrap; overflow: hidden; }
+.xl-fx-label { width: 34px; border-right: 1px solid var(--xl-line); color: #605E5C; font-style: italic; text-align: center; padding-top: 2px; }
+.xl-fx-text { flex: 1; padding: 2px 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* AG Grid header letters */
+.xl-col-letter { background: #E6E6E6 !important; color: #605E5C; font-size: 11px; justify-content: center; }
+.xl-col-letter .ag-header-group-cell-label { justify-content: center; }
+
+/* Sheet tabs along the bottom */
+.st-key-xl-sheets { background: var(--xl-grey); border-top: 1px solid var(--xl-line); margin: 0 -0.6rem; padding: 0 8px; }
+.st-key-xl-sheets [data-testid="stButtonGroup"] { gap: 0; flex-wrap: wrap; }
+.st-key-xl-sheets [data-testid="stButtonGroup"] button { border-radius: 0; border: none; border-right: 1px solid var(--xl-line);
+  background: var(--xl-grey); color: #323130; font-size: 12px; min-height: 26px; padding: 0 14px; box-shadow: none; }
+.st-key-xl-sheets [data-testid="stButtonGroup"] button[kind="segmented_controlActive"],
+.st-key-xl-sheets [data-testid="stButtonGroup"] button[aria-checked="true"] {
+  background: #FFFFFF; color: var(--xl-green); font-weight: 700; border-bottom: 3px solid var(--xl-green); }
+
+/* Status bar */
+.st-key-xl-status { background: var(--xl-grey); border-top: 1px solid var(--xl-line); margin: 0 -0.6rem; padding: 2px 12px; }
+.xl-status { display: flex; justify-content: space-between; font-size: 12px; color: #323130; }
+.xl-status .xl-ready { color: var(--xl-green); font-weight: 600; }
+.xl-status .xl-down { color: #C00000; font-weight: 600; }
+
+/* KPI tiles on the Summary sheet */
+[data-testid="stMetric"] { border: 1px solid var(--xl-line); border-left: 4px solid var(--xl-green); padding: 6px 10px; background: #FFFFFF; }
+[data-testid="stMetricLabel"] p { font-size: 12px; color: #605E5C; }
+[data-testid="stMetricValue"] { font-size: 24px; }
