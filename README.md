@@ -13,7 +13,7 @@ cp .env.example .env                           # add OPENAI_API_KEY (needed for 
 uv run collections-agent --analyzer rules      # offline: keyword analyzer, no API key needed
 uv run collections-agent                       # auto: LLM (gpt-6-luna) if OPENAI_API_KEY is set, else rules
 uv run collections-agent --analyzer agent      # tool-calling LangChain agent (create_agent)
-uv run pytest -q                               # 118 tests, offline (UI tests need: uv sync --extra ui); see Testing
+uv run pytest -q                               # 122 tests, offline (UI tests need: uv sync --extra ui); see Testing
 ```
 
 Options: `--as-of YYYY-MM-DD` (overrides `Controls!B2`), `--model`, `--escalation-review-amount 20000`, `--no-credit-review`, `--fresh` (ignore the send log), `--input`, `--inbox`, `--out`, `--state`, `-v`.
@@ -21,6 +21,10 @@ Options: `--as-of YYYY-MM-DD` (overrides `Controls!B2`), `--model`, `--escalatio
 ## Excel add-in and API (Option B2)
 
 `uv run collections-api` starts a FastAPI wrapper around the same pipeline: `POST /runs`, `GET /runs/{id}`, `POST /runs/{id}/release`, `GET /runs/{id}/files/results.xlsx`. The Excel task-pane add-in in [`excel_addin/`](excel_addin/README.md) uses it to run collections on the open workbook, write the stage, final-action and review sheets, and release reviewer decisions (APPROVE / HOLD). Releases from the CLI or API go through `review.py`.
+
+## Excel macro: eligibility and recipients (Option B1)
+
+[`excel_macro/modCollectionsEligibility.bas`](excel_macro/README.md) is a VBA module that runs entirely inside Excel, on Windows or Mac, with no API. Import it into the AR workbook (saved as `.xlsm`) and run `RunCollectionsEligibility`. It applies the same preprocessing and stage rules as `ingest.py` and `eligibility.py`, then writes `EM Initial` … `EM Escalation`, `EM Mail List` (every invoice that gets a collection email, with its To address, subject and Send / Draft for review), `EM Recipients` (one row per customer who gets mail), `EM Ignored` and `EM Summary`. On the provided dataset that is 216 invoices to 73 recipients. It does not read replies; that is the agent's job.
 
 ## Streamlit UI (Excel look and feel)
 
@@ -40,7 +44,7 @@ uv run collections-ui       # terminal 2: the UI on http://localhost:8501
 
 ```bash
 uv sync --extra ui                 # the UI tests need streamlit, streamlit-aggrid and httpx
-uv run pytest -q                   # 118 tests, offline: ingest, stages, matching, analysis, policy, pipeline, API, review, UI
+uv run pytest -q                   # 122 tests, offline: ingest, stages, matching, analysis, policy, pipeline, API, review, UI
 
 cd excel_addin
 npm install
