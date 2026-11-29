@@ -78,3 +78,36 @@ def test_release_requires_reviewer(client):
     run_id = _start(client)
     _wait(client, run_id)
     assert client.post(f"/runs/{run_id}/release", json={"reviewer": " ", "decisions": {}}).status_code == 422
+
+
+def test_list_runs(client):
+    run_id = _start(client)
+    _wait(client, run_id)
+    runs = client.get("/runs").json()["runs"]
+    row = next(r for r in runs if r["run_id"] == run_id)
+    assert row["status"] == "done" and row["analyzer"] == "rules"
+    assert row["action_drafted"] == 29 and row["action_sent"] == 187
+    assert row["as_of_date"] == "2026-03-25" and row["started_at"]
+
+
+def test_status_survives_restart(client, tmp_path):
+    from collections_agent import api
+
+    failed = tmp_path / "api" / "runs" / "20261129-deadbeef"
+    failed.mkdir(parents=True)
+    (failed / "status.json").write_text('{"status":"failed","analyzer":"llm","as_of":null,'
+                                        '"started_at":"2026-11-29T10:00:00+00:00","error":"boom"}')
+    api._status.clear()
+    body = client.get("/runs/20261129-deadbeef").json()
+    assert body["status"] == "failed" and body["error"] == "boom"
+    assert any(r["run_id"] == "20261129-deadbeef" and r["status"] == "failed"
+               for r in client.get("/runs").json()["runs"])
+
+
+def test_list_runs_legacy_and_limit(client, tmp_path):
+    run_id = _start(client)
+    _wait(client, run_id)
+    (tmp_path / "api" / "runs" / run_id / "status.json").unlink()  # a run from before this change
+    row = next(r for r in client.get("/runs").json()["runs"] if r["run_id"] == run_id)
+    assert row["status"] == "done" and row["started_at"]  # taken from the run.json file time
+    assert len(client.get("/runs?limit=0").json()["runs"]) == 1  # clamped to 1
