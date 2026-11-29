@@ -7,6 +7,7 @@ through st.text / st.caption / st.error / AG Grid text cells, never through unsa
 from __future__ import annotations
 
 import time
+from contextlib import contextmanager
 
 import pandas as pd
 import streamlit as st
@@ -206,10 +207,12 @@ with st.container(key="xl-title"):
 
 # ---------------------------------------------------------------- ribbon
 
+@contextmanager
 def _group(key: str, caption: str):
-    box = st.container(key=f"xl-group-{key}")
-    box.markdown(f'<div class="xl-group-caption">{caption}</div>', unsafe_allow_html=True)  # static captions only
-    return box
+    """A ribbon group: its controls, then a small caption underneath, as in Excel."""
+    with st.container(key=f"xl-group-{key}"):
+        yield
+        st.markdown(f'<div class="xl-group-caption">{caption}</div>', unsafe_allow_html=True)  # static captions only
 
 
 def _recent_runs() -> list[dict]:

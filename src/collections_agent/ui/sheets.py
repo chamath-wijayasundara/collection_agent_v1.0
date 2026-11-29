@@ -130,6 +130,10 @@ def read_ar_preview(data: bytes) -> tuple[str, pd.DataFrame]:
     try:
         book = pd.ExcelFile(io.BytesIO(data), engine="openpyxl")
         name = next((s for s in book.sheet_names if s.strip().lower() == "ar_data"), book.sheet_names[0])
-        return name, pd.read_excel(book, sheet_name=name)
+        df = pd.read_excel(book, sheet_name=name)
     except Exception:  # noqa: BLE001 - anything openpyxl can't read is "not a workbook" to the user
         raise ValueError("upload an .xlsx workbook") from None
+    for col in df.columns:
+        if pd.api.types.is_datetime64_any_dtype(df[col]):
+            df[col] = df[col].dt.strftime("%Y-%m-%d").where(df[col].notna(), "")
+    return name, df

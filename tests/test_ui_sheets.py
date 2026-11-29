@@ -104,6 +104,7 @@ def test_amount_stats_skips_none():
 def test_ar_preview_named_sheet(dataset):
     name, df = read_ar_preview(dataset.read_bytes())
     assert name == "AR_Data" and len(df) >= 300
+    assert df["Due Date"].iloc[0] == "2026-01-18"  # dates as YYYY-MM-DD, no time part
 
 
 def test_ar_preview_first_sheet_fallback():

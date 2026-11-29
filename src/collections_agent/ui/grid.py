@@ -120,17 +120,18 @@ class GridView:
 
 
 def render_grid(df: pd.DataFrame, key: str, *, editable_decision: bool = False, height: int = 520) -> GridView:
+    # st_aggrid adds its "::auto_unique_id::" column to the frame it is given: hand it a copy.
     result = AgGrid(
-        df, gridOptions=grid_options(df, editable_decision=editable_decision), key=key, height=height,
+        df.copy(), gridOptions=grid_options(df, editable_decision=editable_decision), key=key, height=height,
         theme=theme(), allow_unsafe_jscode=True, enable_enterprise_modules=False,
-        update_on=["cellValueChanged", "selectionChanged"], show_toolbar=False, show_search=False,
+        update_on=["cellValueChanged", "selectionChanged"], data_return_mode="AS_INPUT",  # filters must not drop edits show_toolbar=False, show_search=False,
         show_download_button=False,
     )
     data = getattr(result, "data", None) if result is not None else None
-    if not isinstance(data, pd.DataFrame) or list(data.columns[: len(df.columns)]) != list(df.columns):
+    if not isinstance(data, pd.DataFrame) or not set(df.columns) <= set(data.columns) or len(data) != len(df):
         data = df
     else:
-        data = data[list(df.columns)]
+        data = data[list(df.columns)].reset_index(drop=True)
     selected = getattr(result, "selected_rows", None) if result is not None else None
     rows = selected.to_dict("records") if isinstance(selected, pd.DataFrame) else []
     return GridView(data=data, selected=rows)

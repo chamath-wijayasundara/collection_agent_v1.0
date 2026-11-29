@@ -1,7 +1,7 @@
 /* Excel look and feel for the Collections Agent UI. Static: never interpolate data into this file. */
 :root { --xl-green: #217346; --xl-green-dark: #185C37; --xl-grey: #F3F2F1; --xl-line: #D1D1D1; --xl-text: #201F1E; }
 
-html, body, [class*="st-"], .stApp { font-family: Calibri, "Segoe UI", sans-serif; color: var(--xl-text); }
+.stApp { font-family: Calibri, "Segoe UI", sans-serif; color: var(--xl-text); }
 .stApp { background: #FFFFFF; }
 header[data-testid="stHeader"] { display: none; }
 #MainMenu, footer, [data-testid="stToolbar"], [data-testid="stDecoration"] { display: none !important; }
@@ -10,7 +10,8 @@ header[data-testid="stHeader"] { display: none; }
 
 /* Title bar */
 .st-key-xl-title { background: var(--xl-green); color: #FFFFFF; margin: 0 -0.6rem; padding: 4px 14px; }
-.st-key-xl-title p { color: #FFFFFF; margin: 0; font-size: 13px; }
+.st-key-xl-title p, .st-key-xl-title div, .st-key-xl-title strong { color: #FFFFFF; margin: 0; font-size: 13px; }
+.st-key-xl-title [data-testid="stText"] { color: #FFFFFF; text-align: center; }
 .st-key-xl-title .xl-pill { background: #FFFFFF; color: var(--xl-green); border-radius: 2px; padding: 0 6px;
   font-size: 11px; font-weight: 700; letter-spacing: .04em; margin-left: 8px; }
 
@@ -22,7 +23,7 @@ header[data-testid="stHeader"] { display: none; }
 .st-key-xl-ribbon [data-baseweb="tab-highlight"], .st-key-xl-ribbon [data-baseweb="tab-border"] { display: none; }
 .st-key-xl-ribbon [data-baseweb="tab-panel"] { padding-top: 6px; }
 [class*="st-key-xl-group"] { border-right: 1px solid var(--xl-line); padding: 2px 10px 0 6px; min-height: 92px; }
-.xl-group-caption { font-size: 11px; color: #605E5C; text-align: center; margin-top: 2px; }
+.xl-group-caption { font-size: 11px; color: #605E5C; text-align: center; margin-top: 2px; border-top: 1px solid #E1DFDD; padding-top: 1px; }
 .st-key-xl-ribbon button { border-radius: 2px; font-size: 13px; padding: 2px 10px; min-height: 28px; }
 .st-key-xl-ribbon button[kind="primary"] { background: var(--xl-green); border-color: var(--xl-green); }
 .st-key-xl-ribbon button[kind="primary"]:hover { background: var(--xl-green-dark); }

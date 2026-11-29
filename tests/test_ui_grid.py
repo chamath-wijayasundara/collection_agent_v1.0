@@ -59,3 +59,26 @@ def test_no_html_renderers():
 
 def test_css_has_excel_green():
     assert "#217346" in load_css()
+
+
+def test_render_grid_keeps_edits_and_input_untouched(monkeypatch):
+    import pandas as pd
+
+    from collections_agent.ui import grid
+
+    class Result:
+        def __init__(self, data):
+            self.data, self.selected_rows = data, None
+
+    def fake_aggrid(data, **kw):  # like st_aggrid: tags the frame it is given, returns edited rows without the tag
+        data["::auto_unique_id::"] = [str(i) for i in range(len(data))]
+        edited = data.drop(columns=["::auto_unique_id::"]).copy()
+        edited.loc[0, "Decision"] = "APPROVE"
+        return Result(edited)
+
+    monkeypatch.setattr(grid, "AgGrid", fake_aggrid)
+    df = review_table(RECORDS)
+    view = grid.render_grid(df, key="k", editable_decision=True)
+    assert "::auto_unique_id::" not in df.columns
+    assert list(view.data.columns) == list(df.columns)
+    assert view.data.loc[0, "Decision"] == "APPROVE"
