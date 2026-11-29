@@ -62,3 +62,42 @@ header[data-testid="stHeader"] { display: none; }
 [data-testid="stMetric"] { border: 1px solid var(--xl-line); border-left: 4px solid var(--xl-green); padding: 6px 10px; background: #FFFFFF; }
 [data-testid="stMetricLabel"] p { font-size: 12px; color: #605E5C; }
 [data-testid="stMetricValue"] { font-size: 24px; }
+
+/* Live workflow diagram (ui/workflow.py) */
+.xl-flow { border: 1px solid var(--xl-line); background: #FAFAFA; padding: 10px 12px 8px; margin: 4px 0 6px; }
+.xl-flow-head { font-size: 13px; font-weight: 600; color: var(--xl-green-dark); margin-bottom: 8px; }
+.xl-flow-failed .xl-flow-head { color: #A4262C; }
+.xl-flow-track { display: flex; align-items: stretch; gap: 0; }
+.xl-flow-node { flex: 1 1 0; min-width: 0; background: #FFFFFF; border: 1px solid var(--xl-line); border-radius: 4px;
+  padding: 8px 8px 6px; text-align: center; transition: all .3s ease; position: relative; }
+.xl-flow-badge { width: 24px; height: 24px; line-height: 24px; border-radius: 50%; margin: 0 auto 4px; font-size: 12px;
+  font-weight: 700; background: #E1DFDD; color: #605E5C; }
+.xl-flow-title { font-size: 12.5px; font-weight: 600; }
+.xl-flow-what { font-size: 11px; color: #605E5C; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xl-flow-node.todo { opacity: .55; }
+.xl-flow-node.done { border-color: var(--xl-green); background: #F1F8F4; }
+.xl-flow-node.done .xl-flow-badge { background: var(--xl-green); color: #FFFFFF; }
+.xl-flow-node.active { border-color: var(--xl-green); box-shadow: 0 0 0 2px rgba(33,115,70,.25); animation: xl-glow 1.2s ease-in-out infinite; }
+.xl-flow-node.active .xl-flow-badge { background: var(--xl-green); color: #FFFFFF; animation: xl-pulse 1.2s ease-in-out infinite; }
+.xl-flow-node.failed { border-color: #A4262C; background: #FDF3F4; }
+.xl-flow-node.failed .xl-flow-badge { background: #A4262C; color: #FFFFFF; }
+.xl-flow-meter { height: 4px; background: #E1DFDD; border-radius: 2px; margin-top: 6px; overflow: hidden; }
+.xl-flow-meter > div { height: 100%; background: var(--xl-green); transition: width .4s ease;
+  background-image: linear-gradient(90deg, rgba(255,255,255,0) 0, rgba(255,255,255,.55) 50%, rgba(255,255,255,0) 100%);
+  background-size: 40px 100%; background-repeat: no-repeat; animation: xl-shimmer 1s linear infinite; }
+.xl-flow-count { font-size: 11px; color: var(--xl-green-dark); margin-top: 2px; font-variant-numeric: tabular-nums; }
+.xl-flow-link { flex: 0 0 28px; display: flex; align-items: center; }
+.xl-flow-link span { display: block; width: 100%; height: 3px; background: #E1DFDD; }
+.xl-flow-link.done span { background: var(--xl-green); }
+.xl-flow-link.flow span { background: repeating-linear-gradient(90deg, var(--xl-green) 0 6px, transparent 6px 12px);
+  background-size: 24px 3px; animation: xl-dash .6s linear infinite; }
+.xl-flow-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.xl-flow-chip { font-size: 11px; color: #605E5C; border: 1px solid var(--xl-line); border-radius: 10px; padding: 1px 8px; background: #FFFFFF; }
+.xl-flow-chip b { color: var(--xl-text); margin-right: 4px; font-variant-numeric: tabular-nums; }
+.xl-flow-chip.on { border-color: var(--xl-green); }
+.xl-flow-chip.on b { color: var(--xl-green-dark); }
+@keyframes xl-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
+@keyframes xl-glow { 0%, 100% { box-shadow: 0 0 0 2px rgba(33,115,70,.15); } 50% { box-shadow: 0 0 0 5px rgba(33,115,70,.30); } }
+@keyframes xl-dash { from { background-position: 0 0; } to { background-position: 24px 0; } }
+@keyframes xl-shimmer { from { background-position: -40px 0; } to { background-position: 200px 0; } }
+@media (prefers-reduced-motion: reduce) { .xl-flow * { animation: none !important; transition: none !important; } }

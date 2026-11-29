@@ -228,3 +228,23 @@ def test_recent_runs_not_refetched_every_rerun(fake):
     at.run()
     at.run()
     assert len([c for c in fake.calls if c[0] == "list_runs"]) == 1
+
+
+def test_run_shows_live_workflow(fake):
+    progress = {"run_id": "r1", "status": "running",
+                "progress": {"step": "analyse", "done": 3, "total": 10, "counts": {"rows": 300, "replies": 10}}}
+    ticks = []
+
+    def wait_for_run(run_id, on_tick=None, **kw):
+        on_tick(progress)
+        ticks.append(kw.get("interval_s"))
+        return fake.get_run(run_id)
+    fake.wait_for_run = wait_for_run
+    at = _app(fake)
+    at.session_state["upload"] = {"name": "ar.xlsx", "bytes": DATASET.read_bytes()}
+    at.run()
+    at.button(key="run").click().run()
+    assert not at.exception
+    html = "".join(_texts(at, "markdown"))
+    assert "Run complete" in html and "xl-flow-node done" in html
+    assert ticks == [0.5]

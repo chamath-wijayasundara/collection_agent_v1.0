@@ -14,6 +14,7 @@ import streamlit as st
 
 from collections_agent.ui.client import ApiError, CollectionsClient
 from collections_agent.ui.grid import load_css, render_grid
+from collections_agent.ui.workflow import KEYS as FLOW_STEPS, final_progress, replay_frames, workflow_html
 from collections_agent.ui.sheets import (
     FINAL_SHEET, REVIEW_SHEET, STAGE_SHEETS, SUMMARY_LABELS, amount_stats, awaiting_count, changed_decisions,
     fill_awaiting, final_table, read_ar_preview, review_table, stage_table, upload_fingerprint,
@@ -23,7 +24,7 @@ SUMMARY = "Summary"
 AR_DATA = "AR_Data"
 EXPORTS = ["results.xlsx", "final_actions.csv", "responses.csv", "audit.jsonl"]
 ANALYZERS = ["auto", "llm", "agent", "rules"]
-PROGRESS = "Processing (stages, replies, decisions)…"
+REPLAY_STEP_S = 0.25  # a fast run still walks the diagram, one step at a time
 
 st.set_page_config(page_title="Collections Agent", page_icon="📗", layout="wide", initial_sidebar_state="collapsed")
 st.markdown(f"<style>{load_css()}</style>", unsafe_allow_html=True)  # static file, no data in it
@@ -66,12 +67,35 @@ def _reset() -> None:
     st.query_params.clear()
 
 
+def _flow(slot, progress: dict | None, state: str, t0: float) -> None:
+    slot.markdown(workflow_html(progress, state=state, elapsed_s=time.monotonic() - t0), unsafe_allow_html=True)
+
+
 def _wait(run_id: str) -> dict:
+    """Poll the run and animate the workflow diagram from its live progress."""
     t0 = time.monotonic()
-    with st.status(PROGRESS, expanded=False) as status:
-        state = client.wait_for_run(
-            run_id, on_tick=lambda s: status.update(label=f"{PROGRESS} {int(time.monotonic() - t0)} s"))
-        status.update(label=f"Run {run_id}: {state.get('status')}", state="complete" if state.get("status") == "done" else "error")
+    slot = st.empty()
+    seen: set[str] = set()
+    last: dict = {}
+
+    def tick(s: dict) -> None:
+        progress = s.get("progress")
+        if s.get("status") == "running":
+            if progress and progress.get("step") in FLOW_STEPS:
+                # steps between two polls happened too: mark them seen, they show as done
+                seen.update(FLOW_STEPS[:FLOW_STEPS.index(progress["step"]) + 1])
+                last.update(progress)
+            _flow(slot, progress, "running", t0)
+
+    _flow(slot, None, "running", t0)
+    state = client.wait_for_run(run_id, on_tick=tick, interval_s=0.5)
+    if state.get("status") == "done":
+        for frame in replay_frames(state.get("summary") or {}, seen):
+            _flow(slot, frame, "running", t0)
+            time.sleep(REPLAY_STEP_S)
+        _flow(slot, final_progress(state.get("summary") or {}), "done", t0)
+    else:
+        _flow(slot, last or None, "failed", t0)
     return state
 
 
@@ -382,6 +406,7 @@ def _summary() -> None:
     stages = pd.DataFrame({"Stage": ["Initial", "R1", "R2", "R3", "Escalation"],
                            "Invoices": [int(summary.get(f"stage_{k}") or 0) for k in ("initial", "r1", "r2", "r3", "escalation")]})
     st.bar_chart(stages, x="Stage", y="Invoices", color="#217346", height=220, sort=False)
+    st.markdown(workflow_html(final_progress(summary), state="done"), unsafe_allow_html=True)
 
 
 def _draft_preview(row: dict | None) -> None:

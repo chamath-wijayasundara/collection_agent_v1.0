@@ -3,7 +3,7 @@
   GET  /health
   GET  /runs?limit=20               recent runs, newest first (status, as_of_date, analyzer, started_at, counts)
   POST /runs                       multipart: file=<workbook.xlsx>, analyzer=auto|llm|agent|rules, as_of=YYYY-MM-DD
-  GET  /runs/{run_id}              status; when done: summary + records
+  GET  /runs/{run_id}              status; while running: progress {step, done, total, counts}; when done: summary + records
   GET  /runs/{run_id}/drafts/{doc} draft email (to, subject, body, reviewer notes)
   POST /runs/{run_id}/release      {"reviewer": "...", "decisions": {"INV-...": "APPROVE" | "HOLD"}}
   GET  /runs/{run_id}/files/{name} results.xlsx | final_actions.csv | audit.jsonl
@@ -92,7 +92,8 @@ def _execute(run_id: str, upload: Path, analyzer: str, as_of: date | None) -> No
     out = settings().output_dir / run_id
     try:
         with _lock:
-            run(settings(input_path=upload, analyzer=analyzer, as_of=as_of), run_id=run_id)
+            run(settings(input_path=upload, analyzer=analyzer, as_of=as_of), run_id=run_id,
+                progress=lambda p: _status.__setitem__(run_id, {"status": "running", "progress": p}))
         _status[run_id] = {"status": "done"}
         _write_status(out, status="done")
     except Exception as exc:  # noqa: BLE001 - surfaced to the pane, never a 500
