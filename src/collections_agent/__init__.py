@@ -1,0 +1,1 @@
+"""Collections email automation agent."""

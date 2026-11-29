@@ -1,0 +1,27 @@
+From: Accounts Receivable Team <ar@examplecorp.example.com>
+To: ar@everesthardwarellc.example.com
+Subject: Friendly reminder: invoice INV-2026-10204 is now overdue
+Date: Wed, 25 Mar 2026 09:00:00 +0000
+Message-ID: <INV-2026-10204.INITIAL.20260325@collections.example.com>
+X-Collections-Stage: Initial Reminder
+X-Collections-Invoice: INV-2026-10204
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Dear Everest Hardware LLC,
+
+This is a friendly reminder that the invoice below is now past its due date. =
+If payment is already on its way, please disregard this message.
+
+  Invoice number:     INV-2026-10204
+  Outstanding amount: 5,341.65
+  Due date:           21 March 2026
+  Days overdue:       4
+
+If you have already made this payment, please send us the remittance details =
+so we can update our records.
+
+Kind regards,
+Accounts Receivable Team
+Example Corp | ar@examplecorp.example.com | +1 (555) 010-0000

@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Collections Agent</title>
+  <script src="https://appsforoffice.microsoft.com/lib/1/hosted/office.js"></script>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Collections Agent</h1>
+      <p id="mode" class="badge">Checking API…</p>
+    </header>
+
+    <section>
+      <h2>1. Run</h2>
+      <p class="hint">Uses the open workbook (AR_Data + Controls). No email is sent: the API runs in TEST_MODE.</p>
+      <label>Analyzer
+        <select id="analyzer">
+          <option value="auto">Auto (LLM if configured)</option>
+          <option value="llm">LLM</option>
+          <option value="agent">LLM agent (tools)</option>
+          <option value="rules">Rules (offline)</option>
+        </select>
+      </label>
+      <button id="run" type="button">Run collections</button>
+      <p id="progress" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="summary-section" hidden>
+      <h2>2. Results</h2>
+      <dl id="summary"></dl>
+      <p class="hint">Sheets written: CA Initial, CA R1, CA R2, CA R3, CA Escalation, CA Final Actions, CA Review.</p>
+      <p><a id="download" href="#" target="_blank" rel="noopener">Download results.xlsx</a></p>
+    </section>
+
+    <section id="review-section" hidden>
+      <h2>3. Review drafts</h2>
+      <p class="hint">On the <b>CA Review</b> sheet, set <b>Decision</b> to APPROVE or HOLD for each draft, then release.
+        Only your click releases a draft.</p>
+      <label>Reviewer name <input id="reviewer" type="text" autocomplete="name" maxlength="80" /></label>
+      <button id="release" type="button">Release decisions</button>
+      <p id="release-result" role="status" aria-live="polite"></p>
+    </section>
+
+    <p id="error" class="error" role="alert"></p>
+  </main>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

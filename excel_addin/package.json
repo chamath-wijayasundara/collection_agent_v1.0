@@ -1,0 +1,24 @@
+{
+  "name": "collections-excel-addin",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 3100",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "certs": "office-addin-dev-certs install",
+    "manifest:validate": "office-addin-manifest validate manifest.xml"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "@types/office-js": "^1.0.500",
+    "@vitejs/plugin-basic-ssl": "^1.2.0",
+    "office-addin-dev-certs": "^2.0.0",
+    "office-addin-manifest": "^2.0.0",
+    "typescript": "^5.9.3",
+    "vite": "^6.0.0",
+    "vitest": "^3.0.0"
+  }
+}

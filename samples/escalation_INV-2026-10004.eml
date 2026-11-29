@@ -1,0 +1,30 @@
+From: Accounts Receivable Team <ar@examplecorp.example.com>
+To: ar@deltasuppliesllc.example.com
+Subject: Escalation: invoice INV-2026-10004 is 103 days past due
+Date: Wed, 25 Mar 2026 09:00:00 +0000
+Message-ID: <INV-2026-10004.ESCALATION.20260325@collections.example.com>
+X-Collections-Stage: Escalation
+X-Collections-Invoice: INV-2026-10004
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Dear Delta Supplies LLC,
+
+The invoice below is now significantly overdue and has been escalated to our =
+finance management team. We value our relationship with you and would like to=
+ resolve this promptly. Please arrange payment or contact us within 5 busines=
+s days with a confirmed payment date. If we do not hear from you, we may need=
+ to review the credit terms on your account.
+
+  Invoice number:     INV-2026-10004
+  Outstanding amount: 8,479.80
+  Due date:           12 December 2025
+  Days overdue:       103
+
+If you believe this invoice has been paid or is incorrect, please reply with =
+the payment details or the nature of the issue so we can resolve it quickly.
+
+Kind regards,
+Accounts Receivable Team
+Example Corp | ar@examplecorp.example.com | +1 (555) 010-0000

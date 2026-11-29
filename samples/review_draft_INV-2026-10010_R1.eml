@@ -1,0 +1,38 @@
+From: Accounts Receivable Team <ar@examplecorp.example.com>
+To: ar@lumenretailllc.example.com
+Subject: Payment reminder: invoice INV-2026-10010
+Date: Wed, 25 Mar 2026 09:00:00 +0000
+Message-ID: <INV-2026-10010.R1.20260325@collections.example.com>
+X-Collections-Stage: 1st Reminder
+X-Collections-Invoice: INV-2026-10010
+X-Unsent: 1
+X-Review-Note-1:
+ Review reason: Customer promised payment; verify the date before any reminder
+X-Review-Note-2:
+ Reply (PAYMENT_PROMISED, 0.80): Payment promised: Thanks for the reminder.
+X-Review-Note-3: Evidence: Payment for INV-2026-10010 is scheduled in our
+ payment run on 30 March 2026.
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Dear Lumen Retail LLC,
+
+We have not yet received payment for the invoice below and would be grateful =
+if you could arrange it at your earliest convenience.
+
+Thank you for letting us know that payment is planned on 30 March 2026. Pleas=
+e treat this as a courtesy note and disregard it if payment has already been =
+released.
+
+  Invoice number:     INV-2026-10010
+  Outstanding amount: 13,722.73
+  Due date:           19 March 2026
+  Days overdue:       6
+
+If you have already made this payment, please send us the remittance details =
+so we can update our records.
+
+Kind regards,
+Accounts Receivable Team
+Example Corp | ar@examplecorp.example.com | +1 (555) 010-0000

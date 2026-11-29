@@ -1,0 +1,37 @@
+From: Accounts Receivable Team <ar@examplecorp.example.com>
+To: ar@goldenhardwareholdings.example.com
+Subject: Second reminder: invoice INV-2026-10199 is 8 days overdue
+Date: Wed, 25 Mar 2026 09:00:00 +0000
+Message-ID: <INV-2026-10199.R2.20260325@collections.example.com>
+X-Collections-Stage: 2nd Reminder
+X-Collections-Invoice: INV-2026-10199
+X-Unsent: 1
+X-Review-Note-1: Review reason: Customer disputes or queries the invoice
+X-Review-Note-2: Reply (DISPUTE_QUERY, 0.80): Dispute / query: On review, the
+ unit price on INV-2026-10199 does not match our contract rate (USD 42.00 vs
+ USD 45.50 invoiced). Earlier (12 Mar): payment promised.
+X-Review-Note-3: Evidence: On review, the unit price on INV-2026-10199 does
+ not match our contract rate (USD 42.00 vs USD 45.50 invoiced).
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+MIME-Version: 1.0
+
+Dear Golden Hardware Holdings,
+
+Our records show the invoice below remains unpaid. Please arrange payment, or=
+ let us know the date on which payment will be made.
+
+Thank you for raising your query about this invoice. Our team is reviewing it=
+ and will respond separately.
+
+  Invoice number:     INV-2026-10199
+  Outstanding amount: 22,792.05
+  Due date:           17 March 2026
+  Days overdue:       8
+
+If you have already made this payment, please send us the remittance details =
+so we can update our records.
+
+Kind regards,
+Accounts Receivable Team
+Example Corp | ar@examplecorp.example.com | +1 (555) 010-0000

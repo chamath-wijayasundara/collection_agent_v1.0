@@ -1,0 +1,13 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+outputs/
+excel_addin/node_modules/
+excel_addin/dist/
+state/
+.DS_Store
+.claude/settings.local.json
+*.pem
+*.key
